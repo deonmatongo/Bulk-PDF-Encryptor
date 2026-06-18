@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bulk PDF Encryptor & Zipper</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- PapaParse for CSV parsing -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <style>
+        .drop-zone {
+            transition: all 0.3s ease;
+            border: 2px dashed #cbd5e1;
+        }
+        .drop-zone.active {
+            border-color: #3b82f6;
+            background-color: #eff6ff;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen p-4 md:p-8 font-sans">
+
+    <div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-xl overflow-hidden">
+        <div class="bg-blue-600 p-6 text-white text-center">
+            <h1 class="text-2xl font-bold">Bulk PDF Encryptor</h1>
+            <p class="text-blue-100 mt-1 text-sm">Encrypt PDFs with one password or individual CSV-mapped passwords locally in your browser.</p>
+        </div>
+
+        <div class="p-6 space-y-8">
+            <!-- Step 1: Password Source -->
+            <section>
+                <h2 class="text-lg font-semibold text-slate-800 mb-3 flex items-center">
+                    <span class="bg-blue-600 text-white w-6 h-6 rounded-full inline-flex items-center justify-center text-xs mr-2">1</span>
+                    Choose Password Source
+                </h2>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
+                    <label class="flex items-start space-x-3 cursor-pointer p-3 rounded-lg border border-slate-200 hover:bg-slate-50 transition">
+                        <input type="radio" name="passwordSource" value="single" checked class="mt-1 text-blue-600">
+                        <div>
+                            <span class="font-medium text-slate-700">Single password</span>
+                            <p class="text-xs text-slate-500">Use one password for every selected PDF.</p>
+                        </div>
+                    </label>
+                    <label class="flex items-start space-x-3 cursor-pointer p-3 rounded-lg border border-slate-200 hover:bg-slate-50 transition">
+                        <input type="radio" name="passwordSource" value="csv" class="mt-1 text-blue-600">
+                        <div>
+                            <span class="font-medium text-slate-700">CSV mapping</span>
+                            <p class="text-xs text-slate-500">Use a CSV file with one password per PDF filename.</p>
+                        </div>
+                    </label>
+                </div>
+
+                <div id="singlePasswordPanel" class="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+                    <input type="password" id="singlePassword" autocomplete="new-password" placeholder="Password for all PDFs" class="block w-full rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100">
+                    <div class="text-xs text-slate-500 italic">
+                        This password will be used for every selected PDF.
+                    </div>
+                </div>
+
+                <div id="csvPasswordPanel" class="grid grid-cols-1 md:grid-cols-2 gap-4 items-center hidden">
+                    <input type="file" id="csvFile" accept=".csv" class="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
+                    <div class="text-xs text-slate-500 italic">
+                        Format: <code class="bg-slate-100 px-1 rounded">filename.pdf,password123</code>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Step 2: PDFs -->
+            <section>
+                <h2 class="text-lg font-semibold text-slate-800 mb-3 flex items-center">
+                    <span class="bg-blue-600 text-white w-6 h-6 rounded-full inline-flex items-center justify-center text-xs mr-2">2</span>
+                    Upload PDF Files
+                </h2>
+                <div id="dropZone" class="drop-zone p-10 rounded-xl text-center cursor-pointer">
+                    <p class="text-slate-600">Drag & drop PDFs here or click to select</p>
+                    <input type="file" id="pdfFiles" accept=".pdf" multiple class="hidden">
+                    <p id="fileCount" class="mt-2 text-sm font-medium text-blue-600"></p>
+                </div>
+            </section>
+
+            <!-- Step 3: Encryption Options -->
+            <section>
+                <h2 class="text-lg font-semibold text-slate-800 mb-3 flex items-center">
+                    <span class="bg-blue-600 text-white w-6 h-6 rounded-full inline-flex items-center justify-center text-xs mr-2">3</span>
+                    Encryption Method
+                </h2>
+                <div class="space-y-3">
+                    <label class="flex items-start space-x-3 cursor-pointer p-3 rounded-lg border border-slate-200 hover:bg-slate-50 transition">
+                        <input type="radio" name="encryption" value="zipcrypto" checked class="mt-1 text-blue-600">
+                        <div>
+                            <span class="font-medium text-slate-700">Maximum Compatibility (ZipCrypto)</span>
+                            <p class="text-xs text-slate-500">Works with Mac Archive Utility and Windows Explorer</p>
+                        </div>
+                    </label>
+                    <label class="flex items-start space-x-3 cursor-pointer p-3 rounded-lg border border-slate-200 hover:bg-slate-50 transition">
+                        <input type="radio" name="encryption" value="aes256" class="mt-1 text-blue-600">
+                        <div>
+                            <span class="font-medium text-slate-700">Strong Security (AES-256)</span>
+                            <p class="text-xs text-slate-500">Requires 7-Zip, Keka, or The Unarchiver on Mac</p>
+                        </div>
+                    </label>
+                </div>
+                <p class="mt-2 text-xs text-amber-600 bg-amber-50 p-2 rounded">
+                    Note: ZipCrypto is less secure but universally compatible. AES-256 provides stronger encryption but requires third-party tools on macOS.
+                </p>
+            </section>
+
+            <!-- Action Area -->
+            <div class="flex flex-col items-center space-y-4 pt-4 border-t">
+                <button id="processBtn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-full shadow-lg transform transition active:scale-95 disabled:bg-slate-300 disabled:cursor-not-allowed">
+                    Process and Download Encrypted Files
+                </button>
+                <div id="status" class="text-sm font-medium"></div>
+
+                <!-- Progress Bar -->
+                <div id="progressContainer" class="w-full bg-slate-200 rounded-full h-2 hidden">
+                    <div id="progressBar" class="bg-blue-600 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- Log Area -->
+            <div id="log" class="bg-slate-900 rounded-lg p-4 font-mono text-xs text-green-400 h-48 overflow-y-auto hidden">
+                > Initialized...
+            </div>
+        </div>
+    </div>
+
+    <!-- Use type="module" to handle zip.js import correctly -->
+    <script type="module">
+        // Import zip.js as a module to ensure it's defined
+        import * as zip from "https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.7.34/lib/zip-full.js";
+
+        const passwordInput = document.getElementById('singlePassword');
+        const csvInput = document.getElementById('csvFile');
+        const singlePasswordPanel = document.getElementById('singlePasswordPanel');
+        const csvPasswordPanel = document.getElementById('csvPasswordPanel');
+        const passwordSourceInputs = document.querySelectorAll('input[name="passwordSource"]');
+        const pdfInput = document.getElementById('pdfFiles');
+        const dropZone = document.getElementById('dropZone');
+        const fileCount = document.getElementById('fileCount');
+        const processBtn = document.getElementById('processBtn');
+        const status = document.getElementById('status');
+        const log = document.getElementById('log');
+        const progressBar = document.getElementById('progressBar');
+        const progressContainer = document.getElementById('progressContainer');
+
+        let passwordMap = {};
+        let selectedFiles = [];
+
+        function getPasswordSource() {
+            return document.querySelector('input[name="passwordSource"]:checked').value;
+        }
+
+        function updatePasswordSourceUI() {
+            const useCsv = getPasswordSource() === 'csv';
+            singlePasswordPanel.classList.toggle('hidden', useCsv);
+            csvPasswordPanel.classList.toggle('hidden', !useCsv);
+        }
+
+        passwordSourceInputs.forEach(input => {
+            input.addEventListener('change', updatePasswordSourceUI);
+        });
+
+        // UI Handlers
+        dropZone.onclick = () => pdfInput.click();
+
+        pdfInput.onchange = (e) => {
+            selectedFiles = Array.from(e.target.files);
+            fileCount.textContent = `${selectedFiles.length} files selected`;
+        };
+
+        dropZone.ondragover = (e) => {
+            e.preventDefault();
+            dropZone.classList.add('active');
+        };
+
+        dropZone.ondragleave = () => dropZone.classList.remove('active');
+
+        dropZone.ondrop = (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('active');
+            selectedFiles = Array.from(e.dataTransfer.files).filter(f => f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf"));
+            fileCount.textContent = `${selectedFiles.length} PDFs ready`;
+        };
+
+        function addLog(msg, isError = false) {
+            log.classList.remove('hidden');
+            const entry = document.createElement('div');
+            entry.textContent = `> ${msg}`;
+            if (isError) entry.className = 'text-red-400';
+            log.appendChild(entry);
+            log.scrollTop = log.scrollHeight;
+        }
+
+        function downloadBlob(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        async function parseCSV() {
+            return new Promise((resolve) => {
+                const file = csvInput.files[0];
+                if (!file) {
+                    addLog("No mapping CSV found.", true);
+                    resolve(false);
+                    return;
+                }
+
+                // Papa is global from the non-module script tag.
+                Papa.parse(file, {
+                    complete: function(results) {
+                        passwordMap = {};
+                        results.data.forEach(row => {
+                            if (row.length >= 2) {
+                                const filename = row[0].trim();
+                                const password = row[1].trim();
+                                if (filename && password) {
+                                    passwordMap[filename] = password;
+                                }
+                            }
+                        });
+                        addLog(`Loaded ${Object.keys(passwordMap).length} password mappings.`);
+                        resolve(true);
+                    },
+                    error: () => {
+                        addLog("Error parsing CSV.", true);
+                        resolve(false);
+                    }
+                });
+            });
+        }
+
+        async function createEncryptedZip(file, password, useZipCrypto) {
+            const individualBlobWriter = new zip.BlobWriter("application/zip");
+            const individualZipWriter = new zip.ZipWriter(individualBlobWriter, {
+                password: password,
+                zipCrypto: useZipCrypto // true = ZipCrypto (compatible), false = AES-256 (secure)
+            });
+
+            await individualZipWriter.add(file.name, new zip.BlobReader(file));
+            await individualZipWriter.close();
+            return individualBlobWriter.getData();
+        }
+
+        processBtn.onclick = async () => {
+            if (selectedFiles.length === 0) return alert("Select PDFs first");
+
+            const passwordSource = getPasswordSource();
+            const singlePassword = passwordInput.value;
+
+            if (passwordSource === 'single' && !singlePassword) return alert("Enter a password first");
+
+            processBtn.disabled = true;
+            progressContainer.classList.remove('hidden');
+            progressBar.style.width = "0%";
+            status.textContent = passwordSource === 'csv' ? "Parsing CSV..." : "Preparing files...";
+
+            if (passwordSource === 'csv') {
+                const csvSuccess = await parseCSV();
+                if (!csvSuccess) {
+                    processBtn.disabled = false;
+                    return;
+                }
+            }
+
+            try {
+                // Get encryption method once at the start
+                const useZipCrypto = document.querySelector('input[name="encryption"]:checked').value === 'zipcrypto';
+                const encryptionMethod = useZipCrypto ? 'ZipCrypto' : 'AES-256';
+                const sourceLabel = passwordSource === 'csv' ? 'CSV-mapped passwords' : 'one password';
+                addLog(`Using ${encryptionMethod} encryption with ${sourceLabel}...`);
+
+                const encryptedFiles = [];
+                let completed = 0;
+
+                for (const file of selectedFiles) {
+                    status.textContent = `Processing: ${file.name}`;
+                    const password = passwordSource === 'csv' ? passwordMap[file.name] : singlePassword;
+
+                    if (!password) {
+                        addLog(`Skip: No password found for ${file.name}`, true);
+                        continue;
+                    }
+
+                    const encryptedZipBlob = await createEncryptedZip(file, password, useZipCrypto);
+                    encryptedFiles.push({ name: file.name + ".zip", blob: encryptedZipBlob });
+
+                    completed++;
+                    const percent = Math.round((completed / selectedFiles.length) * 100);
+                    progressBar.style.width = `${percent}%`;
+                    addLog(`Success: Encrypted ${file.name}`);
+                }
+
+                if (encryptedFiles.length === 0) {
+                    status.textContent = "No files were encrypted.";
+                    addLog("No files were encrypted. Check your selected PDFs and password source.", true);
+                    return;
+                }
+
+                if (encryptedFiles.length === 1) {
+                    progressBar.style.width = "100%";
+                    downloadBlob(encryptedFiles[0].blob, encryptedFiles[0].name);
+                    status.textContent = "Done! Download started.";
+                    addLog(`Processing complete. Encrypted file downloaded with ${encryptionMethod} encryption.`);
+                    return;
+                }
+
+                status.textContent = "Finalizing package...";
+                const masterZipWriter = new zip.BlobWriter("application/zip");
+                const zipWriter = new zip.ZipWriter(masterZipWriter);
+
+                for (const encryptedFile of encryptedFiles) {
+                    await zipWriter.add(encryptedFile.name, new zip.BlobReader(encryptedFile.blob));
+                }
+
+                await zipWriter.close();
+                const finalBlob = await masterZipWriter.getData();
+
+                downloadBlob(finalBlob, "Encrypted_Files_Bundle.zip");
+
+                progressBar.style.width = "100%";
+                status.textContent = "Done! Download started.";
+                addLog(`Processing complete. Bundle downloaded with ${encryptionMethod} encryption.`);
+
+            } catch (err) {
+                console.error(err);
+                addLog(`Error: ${err.message}`, true);
+                status.textContent = "An error occurred during zipping.";
+            } finally {
+                processBtn.disabled = false;
+            }
+        };
+    </script>
+</body>
+</html>
